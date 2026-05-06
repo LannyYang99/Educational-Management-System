@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>课程表</title>
+    <link href='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/main.min.css' rel='stylesheet' />
+    <script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js'></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f7fa;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            padding: 12px;
+        }
+        .app-container {
+            width: 100%;
+            max-width: 750px;
+            background: #fff;
+            border-radius: 16px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .app-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid #f0f2f5;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .app-title { font-size: 18px; font-weight: 600; color: #1a1a2e; }
+        .badge {
+            background: #e0e7ff; color: #3b82f6;
+            padding: 4px 12px; border-radius: 20px; font-size: 13px;
+        }
+        #calendar { flex: 1; min-height: 500px; padding: 8px; }
+
+        /* FullCalendar 全局 */
+        .fc { font-size: 13px; }
+        .fc .fc-button {
+            min-height: 34px; padding: 4px 8px;
+            font-size: 12px; border-radius: 8px; text-transform: none;
+        }
+        .fc .fc-button-primary { background-color: #3b82f6; border-color: #3b82f6; }
+        .fc .fc-button-primary:not(:disabled):active,
+        .fc .fc-button-primary:not(:disabled).fc-button-active {
+            background-color: #2563eb !important; border-color: #2563eb !important;
+        }
+        .fc .fc-toolbar-title {
+            font-size: 1rem; font-weight: 600;
+            color: #1a1a2e; white-space: nowrap;
+        }
+        .fc .fc-col-header-cell-cushion { color: #475569; font-weight: 500; font-size: 13px; }
+
+        /* 网格线（表格风格） */
+        .fc .fc-timegrid-slot {
+            height: 64px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .fc .fc-timegrid-col {
+            border-right: 1px solid #e2e8f0;
+        }
+        .fc .fc-timegrid-col:last-child { border-right: none; }
+        .fc .fc-col-header { border-bottom: 2px solid #cbd5e1; }
+        .fc .fc-timegrid-axis {
+            border-right: 1px solid #e2e8f0;
+            background: #f9fafb;
+        }
+        .fc .fc-timegrid-slot-label-cushion {
+            font-weight: 600; color: #334155; font-size: 13px;
+        }
+
+        /* 事件卡片 */
+        .fc-event {
+            font-size: 12px; border: none !important;
+            border-radius: 6px; padding: 4px 6px;
+            margin: 2px 4px; cursor: pointer;
+            white-space: normal; word-break: break-word;
+            line-height: 1.3;
+            display: flex; align-items: center; justify-content: center;
+            text-align: center;
+        }
+        .fc-event:hover {
+            filter: brightness(0.95);
+            box-shadow: 0 1px 6px rgba(0,0,0,0.2);
+        }
+        .fc-timegrid-event .fc-event-title { font-weight: 500; }
+        .fc-daygrid-event { font-size: 10px; border-radius: 4px; padding: 1px 3px; }
+
+        @media (max-width: 480px) {
+            .fc { font-size: 11px; }
+            .fc-event { font-size: 10px; }
+            .fc .fc-toolbar-title { font-size: 0.9rem; }
+            .fc .fc-button { font-size: 11px; padding: 4px 6px; }
+            .fc .fc-timegrid-slot { height: 54px; }
+        }
+
+        /* 弹窗 */
+        .modal-overlay {
+            position: fixed; top:0; left:0; right:0; bottom:0;
+            background: rgba(0,0,0,0.5); display: flex;
+            align-items: center; justify-content: center;
+            z-index: 9999; animation: fadeIn 0.2s;
+        }
+        .modal-content {
+            background: #fff; border-radius: 16px;
+            width: 280px; max-width: 85vw;
+            overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+        }
+        .modal-header {
+            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+            padding: 20px; display: flex;
+            justify-content: space-between; align-items: center;
+            color: #fff;
+        }
+        .modal-header h3 { margin:0; font-size:17px; font-weight:600; }
+        .modal-close {
+            width:30px; height:30px; background:rgba(255,255,255,0.2);
+            border-radius:50%; display:flex; align-items:center;
+            justify-content:center; font-size:22px; cursor:pointer;
+        }
+        .modal-body { padding: 20px; }
+        .detail-row {
+            display: flex; justify-content: space-between;
+            padding: 10px 0; border-bottom: 1px solid #f0f2f5;
+            font-size: 14px;
+        }
+        .detail-row:last-child { border-bottom: none; }
+        .detail-label { color: #666; }
+        .detail-value { font-weight: 600; color: #1a1a2e; text-align: right; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="app-header">
+            <span class="app-title">📅 我的课表</span>
+            <span class="badge" id="statusBadge">🔄 加载中</span>
+        </div>
+        <div id="calendar"></div>
+    </div>
+
+    <div class="modal-overlay" id="courseModal" style="display:none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">课程名称</h3>
+                <div class="modal-close" id="closeModalBtn">×</div>
+            </div>
+            <div class="modal-body">
+                <div class="detail-row"><span class="detail-label">📅 上课时间</span><span class="detail-value" id="modalTime">--</span></div>
+                <div class="detail-row"><span class="detail-label">🏫 地点</span><span class="detail-value" id="modalRoom">--</span></div>
+                <div class="detail-row"><span class="detail-label">👨‍🏫 教师</span><span class="detail-value" id="modalTeacher">--</span></div>
+                <div class="detail-row"><span class="detail-label">📖 班级</span><span class="detail-value" id="modalClass">--</span></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // ==================== 配置 ====================
+            const BASE_URL = 'http://localhost:8080';
+            const TIMETABLE_API = '/api/timetable';
+
+            // ==================== 节数定义 ====================
+            const periodDef = [
+                { index: 1, start:'08:40', end:'09:20', label:'第1节' },
+                { index: 2, start:'09:45', end:'10:25', label:'第2节' },
+                { index: 3, start:'10:35', end:'11:15', label:'第3节' },
+                { index: 4, start:'11:30', end:'12:10', label:'第4节' },
+                { index: 5, start:'14:10', end:'14:50', label:'第5节' },
+                { index: 6, start:'15:05', end:'15:45', label:'第6节' },
+                { index: 7, start:'15:55', end:'16:35', label:'第7节' }
+            ];
+
+            // 按节次映射到显示用的槽位（08:00-15:00每小时一格）
+            const periodSlotMap = {
+                1: '08:00:00', 2: '09:00:00', 3: '10:00:00',
+                4: '11:00:00', 5: '12:00:00', 6: '13:00:00', 7: '14:00:00'
+            };
+
+            // 颜色
+            const colorPalette = ['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899'];
+            function getCourseColor(courseName) {
+                let hash = 0;
+                for (let i = 0; i < courseName.length; i++) {
+                    hash = courseName.charCodeAt(i) + ((hash << 5) - hash);
+                }
+                return colorPalette[Math.abs(hash) % colorPalette.length];
+            }
+
+            // ==================== 用户ID获取 ====================
+            function getUserId() {
+                const params = new URLSearchParams(window.location.search);
+                const urlId = params.get('userId');
+                if (urlId) return urlId;
+                try {
+                    const raw = localStorage.getItem('userInfo');
+                    if (raw) {
+                        const user = JSON.parse(raw);
+                        const id = user.bindAccount || user.studentId || user.teacherId || user.userId || user.id || user.openid;
+                        if (id) return String(id);
+                    }
+                } catch (e) {}
+                return null;
+            }
+            const userId = getUserId();
+            if (!userId) {
+                document.getElementById('statusBadge').textContent = '⚠️ 未登录';
+                console.warn('未获取到用户ID，请通过URL参数或localStorage提供');
+            } else {
+                document.getElementById('statusBadge').textContent = '👤 ' + userId;
+            }
+
+            // ==================== API 调用 ====================
+            async function fetchTimetable(userId, startStr, endStr) {
+                const url = `${BASE_URL}${TIMETABLE_API}?userId=${encodeURIComponent(userId)}&start=${encodeURIComponent(startStr)}&end=${encodeURIComponent(endStr)}`;
+                const response = await fetch(url);
+                if (!response.ok) {
+                    throw new Error(`请求失败 (${response.status})`);
+                }
+                const data = await response.json();
+                let records;
+                if (data.success !== undefined) {
+                    if (!data.success) throw new Error(data.message || '获取课表失败');
+                    records = data.data;
+                } else if (data.code !== undefined) {
+                    if (data.code !== 0) throw new Error(data.message || '后端错误');
+                    records = data.data || data;
+                } else {
+                    records = data.data || data;
+                }
+                if (!Array.isArray(records)) records = [];
+                return records;
+            }
+
+            // ==================== 数据转换 ====================
+            function recordsToEvents(records) {
+                const events = [];
+                records.forEach(record => {
+                    // 根据真实开始时间查找对应的节次
+                    const period = periodDef.find(p => p.start === record.start);
+                    if (!period) {
+                        console.warn('未找到匹配节次的时间:', record.start, record);
+                        return;
+                    }
+                    const slotTime = periodSlotMap[period.index];
+                    const startStr = `${record.date}T${slotTime}`;
+                    const endHour = parseInt(slotTime.split(':')[0]) + 1;
+                    const endTime = `${String(endHour).padStart(2,'0')}:00:00`;
+                    const endStr = `${record.date}T${endTime}`;
+                    const color = getCourseColor(record.courseName || '');
+                    events.push({
+                        title: record.courseName || '未知课程',
+                        start: startStr,
+                        end: endStr,
+                        backgroundColor: color,
+                        borderColor: color,
+                        textColor: '#fff',
+                        extendedProps: {
+                            teacherName: record.teacherName || '',
+                            className: record.className || '',
+                            room: record.classroomName || '',
+                            realStart: record.start,
+                            realEnd: record.end
+                        }
+                    });
+                });
+                return events;
+            }
+
+            // ==================== FullCalendar 初始化 ====================
+            const calendarEl = document.getElementById('calendar');
+            const calendar = new FullCalendar.Calendar(calendarEl, {
+                locale: 'zh-cn',
+                initialView: 'timeGridWeek',
+                height: 'auto',
+                contentHeight: 'auto',
+                headerToolbar: {
+                    left: 'prev,next today',
+                    center: 'title',
+                    right: 'timeGridDay,timeGridWeek,dayGridMonth'
+                },
+                buttonText: {
+                    today: '今天',
+                    month: '月',
+                    week: '周',
+                    day: '日'
+                },
+                events: async function(fetchInfo, successCallback, failureCallback) {
+                    if (!userId) {
+                        failureCallback(new Error('未提供用户ID'));
+                        return;
+                    }
+                    try {
+                        const records = await fetchTimetable(userId, fetchInfo.startStr, fetchInfo.endStr);
+                        const events = recordsToEvents(records);
+                        successCallback(events);
+                        document.getElementById('statusBadge').textContent = '✅ 已加载 ' + events.length + ' 节课';
+                    } catch (error) {
+                        console.error('课表加载失败:', error);
+                        failureCallback(error);
+                        document.getElementById('statusBadge').textContent = '❌ 加载失败';
+                    }
+                },
+                editable: false,
+                selectable: false,
+                dayMaxEvents: true,
+                selectLongPressDelay: 1000,
+                timeZone: 'local',
+                eventOverlap: false,
+                slotMinTime: '08:00:00',
+                slotMaxTime: '15:00:00',
+                slotDuration: '01:00:00',
+                slotLabelFormat: { hour: '2-digit', minute: '2-digit', omitZeroMinute: false, meridiem: false },
+                slotLabelContent: function(info) {
+                    const hour = info.date.getHours();
+                    const periodIndex = hour - 7;
+                    if (periodIndex >= 1 && periodIndex <= 7) {
+                        return '第' + periodIndex + '节';
+                    }
+                    return '';
+                },
+                allDaySlot: false,
+                nowIndicator: false,
+                eventClick: function(info) {
+                    const props = info.event.extendedProps;
+                    document.getElementById('modalTitle').textContent = info.event.title;
+                    document.getElementById('modalTime').textContent = `${props.realStart} - ${props.realEnd}`;
+                    document.getElementById('modalRoom').textContent = props.room;
+                    document.getElementById('modalTeacher').textContent = props.teacherName;
+                    document.getElementById('modalClass').textContent = props.className;
+                    document.getElementById('courseModal').style.display = 'flex';
+                }
+            });
+
+            calendar.render();
+
+            // 弹窗关闭
+            const modal = document.getElementById('courseModal');
+            document.getElementById('closeModalBtn').addEventListener('click', ()=> modal.style.display='none');
+            modal.addEventListener('click', (e)=> { if(e.target===modal) modal.style.display='none'; });
+            document.addEventListener('keydown', (e)=> {
+                if(e.key==='Escape' && modal.style.display==='flex') modal.style.display='none';
+            });
+
+            console.log('✅ 课表已启动，后端API:', BASE_URL + TIMETABLE_API);
+        })();
+    </script>
+</body>
+</html>
